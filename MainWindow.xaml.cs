@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
-using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -11,7 +10,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using uPLibrary.Networking.M2Mqtt;
 using uPLibrary.Networking.M2Mqtt.Messages;
-using MySql.Data.MySqlClient; // Importar MySQL
+using MySql.Data.MySqlClient;
 
 namespace WpfApp1
 {
@@ -25,14 +24,24 @@ namespace WpfApp1
         private Dictionary<string, DispatcherTimer> timersApagado = new Dictionary<string, DispatcherTimer>();
         private Dictionary<string, bool> estadoMovimiento = new Dictionary<string, bool>();
 
-        // Base de datos MySQL - Configura estos valores
-        private string dbConnectionString = "Server=localhost;Database=domotica;User ID=root;Password=tu_password;";
+        // Base de datos MySQL
+        private string dbConnectionString = "Server=127.0.0.1;Port=3306;Database=domotica;Uid=root;Pwd=27182;";
 
-        // Colección de eventos para el ListBox
+        // Colección de eventos
         private ObservableCollection<EventoLog> eventos = new ObservableCollection<EventoLog>();
 
-        // Jerarquía de tópicos MQTT
-        private const string BASE_TOPIC = "casa";
+        // Tópico base
+        private const string BASE_TOPIC = "Domotica";
+
+        // Mapeo de usuarios y contraseñas
+        private Dictionary<string, string> credenciales = new Dictionary<string, string>
+        {
+            { "KevinAlexander", "12345678" },
+            { "JoshuaSotomayor", "normasAPA123" },
+            { "AugustoAscencio", "JennifermiqueiRda" },
+            { "Chepe", "LicenciadasLover" },
+            { "Isabella", "shorty01" }
+        };
 
         public MainWindow()
         {
@@ -42,25 +51,20 @@ namespace WpfApp1
 
         private void InitializeSystem()
         {
-            // Configurar ListBox de eventos
             listEventos.ItemsSource = eventos;
-
-            // Inicializar base de datos
             InitializeDatabase();
 
-            // Configurar temporizadores para cada zona con sensor de movimiento
-            string[] zonasConSensor = { "sala", "porche" };
+            string[] zonasConSensor = { "Sala", "Porche" };
             foreach (var zona in zonasConSensor)
             {
                 var timer = new DispatcherTimer();
-                timer.Interval = TimeSpan.FromMinutes(5); // 5 minutos de inactividad
+                timer.Interval = TimeSpan.FromMinutes(5);
                 timer.Tag = zona;
                 timer.Tick += Timer_Apagado_Tick;
                 timersApagado[zona] = timer;
                 estadoMovimiento[zona] = false;
             }
 
-            // Temporizador para actualizar hora
             DispatcherTimer clockTimer = new DispatcherTimer();
             clockTimer.Interval = TimeSpan.FromSeconds(1);
             clockTimer.Tick += (s, e) => txtTime.Text = DateTime.Now.ToString("HH:mm:ss");
@@ -79,7 +83,6 @@ namespace WpfApp1
                 {
                     connection.Open();
 
-                    // Tabla de Eventos
                     string createEventosTable = @"
                         CREATE TABLE IF NOT EXISTS Eventos (
                             Id INT AUTO_INCREMENT PRIMARY KEY,
@@ -92,7 +95,6 @@ namespace WpfApp1
                             INDEX idx_timestamp (Timestamp)
                         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;";
 
-                    // Tabla de Mediciones
                     string createMedicionesTable = @"
                         CREATE TABLE IF NOT EXISTS Mediciones (
                             Id INT AUTO_INCREMENT PRIMARY KEY,
@@ -119,12 +121,8 @@ namespace WpfApp1
             }
             catch (MySqlException ex)
             {
-                MessageBox.Show($"Error al inicializar base de datos MySQL: {ex.Message}\n\nAsegúrate de que MySQL esté ejecutándose y las credenciales sean correctas.",
+                MessageBox.Show($"Error al inicializar base de datos MySQL: {ex.Message}",
                     "Error de Conexión MySQL", MessageBoxButton.OK, MessageBoxImage.Error);
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show($"Error general: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
@@ -146,10 +144,6 @@ namespace WpfApp1
                         cmd.ExecuteNonQuery();
                     }
                 }
-            }
-            catch (MySqlException ex)
-            {
-                Console.WriteLine($"Error MySQL al guardar evento: {ex.Message}");
             }
             catch (Exception ex)
             {
@@ -175,92 +169,10 @@ namespace WpfApp1
                     }
                 }
             }
-            catch (MySqlException ex)
-            {
-                Console.WriteLine($"Error MySQL al guardar medición: {ex.Message}");
-            }
             catch (Exception ex)
             {
                 Console.WriteLine($"Error al guardar medición: {ex.Message}");
             }
-        }
-
-        // Método adicional: Consultar eventos recientes
-        private List<EventoLog> ConsultarEventosRecientes(int limite = 50)
-        {
-            List<EventoLog> eventosDB = new List<EventoLog>();
-
-            try
-            {
-                using (var connection = new MySqlConnection(dbConnectionString))
-                {
-                    connection.Open();
-                    string query = @"SELECT Timestamp, Equipo, Accion, Origen 
-                                   FROM Eventos 
-                                   ORDER BY Timestamp DESC 
-                                   LIMIT @limite";
-
-                    using (var cmd = new MySqlCommand(query, connection))
-                    {
-                        cmd.Parameters.AddWithValue("@limite", limite);
-
-                        using (var reader = cmd.ExecuteReader())
-                        {
-                            while (reader.Read())
-                            {
-                                eventosDB.Add(new EventoLog
-                                {
-                                    Timestamp = reader.GetDateTime("Timestamp").ToString("HH:mm:ss"),
-                                    Equipo = reader.GetString("Equipo"),
-                                    Mensaje = $"[{reader.GetString("Equipo")}] {reader.GetString("Accion")} ({reader.GetString("Origen")})",
-                                    Origen = reader.GetString("Origen")
-                                });
-                            }
-                        }
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Error al consultar eventos: {ex.Message}");
-            }
-
-            return eventosDB;
-        }
-
-        // Método adicional: Obtener estadísticas por zona
-        private Dictionary<string, int> ObtenerEstadisticasPorZona()
-        {
-            Dictionary<string, int> stats = new Dictionary<string, int>();
-
-            try
-            {
-                using (var connection = new MySqlConnection(dbConnectionString))
-                {
-                    connection.Open();
-                    string query = @"SELECT Zona, COUNT(*) as Total 
-                                   FROM Eventos 
-                                   WHERE DATE(Timestamp) = CURDATE() 
-                                   GROUP BY Zona";
-
-                    using (var cmd = new MySqlCommand(query, connection))
-                    {
-                        using (var reader = cmd.ExecuteReader())
-                        {
-                            while (reader.Read())
-                            {
-                                stats[reader.GetString("Zona")] = reader.GetInt32("Total");
-                            }
-                        }
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Error al obtener estadísticas: {ex.Message}");
-            }
-
-            return stats;
         }
 
         #endregion
@@ -283,15 +195,36 @@ namespace WpfApp1
         {
             try
             {
-                string brokerIP = txtBrokerIP.Text;
-                int port = int.Parse(txtPort.Text);
-                string clientId = txtClientID.Text;
+                string brokerIP = txtBrokerIP.Text.Trim();
+                int port = int.Parse(txtPort.Text.Trim());
+                string clientId = txtClientID.Text.Trim();
+
+                string usuarioSelected = ((ComboBoxItem)cbUsuarios.SelectedItem)?.Content?.ToString() ?? "";
+                string password = txtPassword.Password.Trim();
+
+                if (string.IsNullOrWhiteSpace(brokerIP) || string.IsNullOrWhiteSpace(clientId))
+                {
+                    MessageBox.Show("Debe ingresar IP del broker y ClientID", "Error", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+
+                if (string.IsNullOrWhiteSpace(usuarioSelected) || string.IsNullOrWhiteSpace(password))
+                {
+                    MessageBox.Show("Debe seleccionar un usuario e ingresar contraseña", "Error", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+
+                // Validar contraseña
+                if (!credenciales.ContainsKey(usuarioSelected) || credenciales[usuarioSelected] != password)
+                {
+                    MessageBox.Show("Usuario o contraseña incorrectos", "Error de Autenticación", MessageBoxButton.OK, MessageBoxImage.Error);
+                    return;
+                }
 
                 mqttClient = new MqttClient(brokerIP, port, false, null, null, MqttSslProtocols.None);
-
                 mqttClient.MqttMsgPublishReceived += MqttClient_MqttMsgPublishReceived;
 
-                mqttClient.Connect(clientId);
+                mqttClient.Connect(clientId, usuarioSelected, password);
 
                 if (mqttClient.IsConnected)
                 {
@@ -301,11 +234,10 @@ namespace WpfApp1
                     btnConnect.Content = "Desconectar";
                     btnConnect.Background = new SolidColorBrush(Color.FromRgb(231, 76, 60));
 
-                    // Suscribirse a todos los tópicos relevantes
                     SubscribeToTopics();
 
-                    AgregarEvento("MQTT", $"Conectado a broker {brokerIP}:{port}", "Sistema");
-                    txtStatusBar.Text = "Conectado al broker MQTT";
+                    AgregarEvento("MQTT", $"Conectado a {brokerIP}:{port} como {usuarioSelected}", "Sistema");
+                    txtStatusBar.Text = $"Conectado - Usuario: {usuarioSelected}";
                 }
             }
             catch (Exception ex)
@@ -332,34 +264,29 @@ namespace WpfApp1
 
         private void SubscribeToTopics()
         {
-            // Suscribirse a estados de luces
-            string[] zonas = { "porche", "sala", "cocina", "habitacion1", "habitacion2", "bano", "patio" };
-
-            foreach (var zona in zonas)
+            try
             {
-                mqttClient.Subscribe(new string[] { $"{BASE_TOPIC}/{zona}/luz/estado" },
-                                    new byte[] { MqttMsgBase.QOS_LEVEL_AT_LEAST_ONCE });
-                mqttClient.Subscribe(new string[] { $"{BASE_TOPIC}/{zona}/temperatura" },
-                                    new byte[] { MqttMsgBase.QOS_LEVEL_AT_LEAST_ONCE });
-            }
+                // Tópicos según WhatsApp
+                string[] topics = {
+                    $"{BASE_TOPIC}/Cuarto1/#",
+                    $"{BASE_TOPIC}/Cuarto2/#",
+                    $"{BASE_TOPIC}/Cocina/#",
+                    $"{BASE_TOPIC}/Porche/#",
+                    $"{BASE_TOPIC}/Sala/#",
+                    $"{BASE_TOPIC}/Patio/#"
+                };
 
-            // Suscribirse a aires acondicionados
-            string[] zonasConAA = { "porche", "sala", "habitacion1", "habitacion2" };
-            foreach (var zona in zonasConAA)
+                foreach (var topic in topics)
+                {
+                    mqttClient.Subscribe(new[] { topic }, new[] { MqttMsgBase.QOS_LEVEL_AT_LEAST_ONCE });
+                }
+
+                AgregarEvento("MQTT", $"Suscrito a tópicos bajo '{BASE_TOPIC}/#'", "Sistema");
+            }
+            catch (Exception ex)
             {
-                mqttClient.Subscribe(new string[] { $"{BASE_TOPIC}/{zona}/aa/estado" },
-                                    new byte[] { MqttMsgBase.QOS_LEVEL_AT_LEAST_ONCE });
+                MessageBox.Show($"Error al suscribirse: {ex.Message}", "Error MQTT", MessageBoxButton.OK, MessageBoxImage.Error);
             }
-
-            // Suscribirse a sensores de movimiento
-            string[] zonasConSensor = { "sala", "porche" };
-            foreach (var zona in zonasConSensor)
-            {
-                mqttClient.Subscribe(new string[] { $"{BASE_TOPIC}/{zona}/sensor/movimiento" },
-                                    new byte[] { MqttMsgBase.QOS_LEVEL_AT_LEAST_ONCE });
-            }
-
-            AgregarEvento("MQTT", "Suscrito a todos los tópicos", "Sistema");
         }
 
         private void MqttClient_MqttMsgPublishReceived(object sender, MqttMsgPublishEventArgs e)
@@ -376,38 +303,29 @@ namespace WpfApp1
         private void ProcessMQTTMessage(string topic, string message)
         {
             string[] topicParts = topic.Split('/');
-
-            if (topicParts.Length < 3) return;
+            if (topicParts.Length < 2) return;
 
             string zona = topicParts[1];
-            string dispositivo = topicParts[2];
+            string dispositivo = topicParts.Length > 2 ? topicParts[2] : "";
 
-            // Procesar temperatura
-            if (dispositivo == "temperatura")
+            if (dispositivo.ToLower() == "temperatura")
             {
                 if (double.TryParse(message, out double temp))
                 {
                     ActualizarTemperatura(zona, temp);
                     GuardarMedicion(zona, "temperatura", temp);
+                    AgregarEvento($"Temp {zona}", $"{temp:F1}°C", "Sensor");
                 }
             }
-            // Procesar estado de luz
-            else if (dispositivo == "luz" && topicParts.Length > 3 && topicParts[3] == "estado")
+            else if (dispositivo.ToLower().Contains("luz"))
             {
-                bool estado = message.ToUpper() == "ON";
+                bool estado = message.ToUpper() == "ON" || message == "1";
                 ActualizarEstadoLuz(zona, estado);
             }
-            // Procesar estado de AA
-            else if (dispositivo == "aa" && topicParts.Length > 3 && topicParts[3] == "estado")
+            else if (dispositivo.ToLower().Contains("aa") || dispositivo.ToLower().Contains("aire"))
             {
-                bool estado = message.ToUpper() == "ON";
+                bool estado = message.ToUpper() == "ON" || message == "1";
                 ActualizarEstadoAA(zona, estado);
-            }
-            // Procesar sensor de movimiento
-            else if (dispositivo == "sensor" && topicParts.Length > 3 && topicParts[3] == "movimiento")
-            {
-                bool presencia = message.ToUpper() == "ON" || message == "1";
-                ProcesarMovimiento(zona, presencia);
             }
         }
 
@@ -429,7 +347,7 @@ namespace WpfApp1
             string zona = parts[0];
             bool estado = btn.IsChecked ?? false;
 
-            PublishCommand($"{BASE_TOPIC}/{zona}/luz/comando", estado ? "ON" : "OFF");
+            PublishCommand($"{BASE_TOPIC}/{zona}/luz", estado ? "ON" : "OFF");
 
             string accion = estado ? "Encendido" : "Apagado";
             AgregarEvento($"Luz {zona}", accion, "Usuario Manual");
@@ -452,7 +370,7 @@ namespace WpfApp1
             string zona = parts[0];
             bool estado = btn.IsChecked ?? false;
 
-            PublishCommand($"{BASE_TOPIC}/{zona}/aa/comando", estado ? "ON" : "OFF");
+            PublishCommand($"{BASE_TOPIC}/{zona}/aa", estado ? "ON" : "OFF");
 
             string accion = estado ? "Encendido" : "Apagado";
             AgregarEvento($"AA {zona}", accion, "Usuario Manual");
@@ -472,7 +390,7 @@ namespace WpfApp1
 
         #endregion
 
-        #region Automatización por Sensor de Movimiento
+        #region Automatización
 
         private void ProcesarMovimiento(string zona, bool presencia)
         {
@@ -482,30 +400,18 @@ namespace WpfApp1
 
             if (presencia)
             {
-                // Detener temporizador si está activo
                 timersApagado[zona].Stop();
-
-                // Encender luz automáticamente
-                PublishCommand($"{BASE_TOPIC}/{zona}/luz/comando", "ON");
+                PublishCommand($"{BASE_TOPIC}/{zona}/luz", "ON");
                 AgregarEvento($"Luz {zona}", "Encendido por sensor", "Automatización");
                 GuardarEvento($"Luz_{zona}", "Encendido", "Automatico_Sensor", zona);
-
-                // Actualizar UI del sensor
                 ActualizarUIMovimiento(zona, true);
-
-                // Guardar medición del sensor
                 GuardarMedicion(zona, "movimiento", 1);
             }
             else
             {
-                // Iniciar temporizador de apagado
                 timersApagado[zona].Start();
                 AgregarEvento($"Sensor {zona}", "Sin movimiento - temporizador iniciado", "Automatización");
-
-                // Actualizar UI del sensor
                 ActualizarUIMovimiento(zona, false);
-
-                // Guardar medición del sensor
                 GuardarMedicion(zona, "movimiento", 0);
             }
         }
@@ -515,14 +421,11 @@ namespace WpfApp1
             DispatcherTimer timer = sender as DispatcherTimer;
             string zona = timer.Tag.ToString();
 
-            // Verificar si sigue sin movimiento
             if (!estadoMovimiento[zona])
             {
-                // Apagar luz automáticamente
-                PublishCommand($"{BASE_TOPIC}/{zona}/luz/comando", "OFF");
+                PublishCommand($"{BASE_TOPIC}/{zona}/luz", "OFF");
                 AgregarEvento($"Luz {zona}", "Apagado por inactividad (5 min)", "Automatización");
                 GuardarEvento($"Luz_{zona}", "Apagado", "Automatico_Temporizador", zona);
-
                 timer.Stop();
             }
         }
@@ -532,41 +435,28 @@ namespace WpfApp1
             string texto = presencia ? "Sensor: ON" : "Sensor: OFF";
             SolidColorBrush color = presencia ? new SolidColorBrush(Colors.Green) : new SolidColorBrush(Colors.Gray);
 
-            switch (zona)
+            if (zona.ToLower() == "sala")
             {
-                case "sala":
-                    txtMovSala.Text = texto;
-                    txtMovSala.Foreground = color;
-                    break;
-                    // Agregar más zonas según sea necesario
+                txtMovSala.Text = texto;
+                txtMovSala.Foreground = color;
             }
         }
 
         #endregion
 
-        #region Actualización de UI
+        #region Actualización UI
 
         private void ActualizarTemperatura(string zona, double temperatura)
         {
             string tempText = $"{temperatura:F1}°C";
 
-            switch (zona)
+            switch (zona.ToLower())
             {
-                case "porche":
-                    txtTempPorche.Text = tempText;
-                    break;
-                case "sala":
-                    txtTempSala.Text = tempText;
-                    break;
-                case "cocina":
-                    txtTempCocina.Text = tempText;
-                    break;
-                case "habitacion1":
-                    txtTempHab1.Text = tempText;
-                    break;
-                case "habitacion2":
-                    txtTempHab2.Text = tempText;
-                    break;
+                case "porche": txtTempPorche.Text = tempText; break;
+                case "sala": txtTempSala.Text = tempText; break;
+                case "cocina": txtTempCocina.Text = tempText; break;
+                case "cuarto1": txtTempHab1.Text = tempText; break;
+                case "cuarto2": txtTempHab2.Text = tempText; break;
             }
         }
 
@@ -574,13 +464,13 @@ namespace WpfApp1
         {
             ToggleButton toggle = null;
 
-            switch (zona)
+            switch (zona.ToLower())
             {
                 case "porche": toggle = toggleLuzPorche; break;
                 case "sala": toggle = toggleLuzSala; break;
                 case "cocina": toggle = toggleLuzCocina; break;
-                case "habitacion1": toggle = toggleLuzHab1; break;
-                case "habitacion2": toggle = toggleLuzHab2; break;
+                case "cuarto1": toggle = toggleLuzHab1; break;
+                case "cuarto2": toggle = toggleLuzHab2; break;
                 case "bano": toggle = toggleLuzBano; break;
                 case "patio": toggle = toggleLuzPatio; break;
             }
@@ -599,12 +489,12 @@ namespace WpfApp1
         {
             ToggleButton toggle = null;
 
-            switch (zona)
+            switch (zona.ToLower())
             {
                 case "porche": toggle = toggleAAPorche; break;
                 case "sala": toggle = toggleAASala; break;
-                case "habitacion1": toggle = toggleAAHab1; break;
-                case "habitacion2": toggle = toggleAAHab2; break;
+                case "cuarto1": toggle = toggleAAHab1; break;
+                case "cuarto2": toggle = toggleAAHab2; break;
             }
 
             if (toggle != null)
@@ -622,7 +512,6 @@ namespace WpfApp1
             int lucesEncendidas = 0;
             int aasEncendidos = 0;
 
-            // Contar luces encendidas
             if (toggleLuzPorche.IsChecked == true) lucesEncendidas++;
             if (toggleLuzSala.IsChecked == true) lucesEncendidas++;
             if (toggleLuzCocina.IsChecked == true) lucesEncendidas++;
@@ -631,7 +520,6 @@ namespace WpfApp1
             if (toggleLuzBano.IsChecked == true) lucesEncendidas++;
             if (toggleLuzPatio.IsChecked == true) lucesEncendidas++;
 
-            // Contar AAs encendidos
             if (toggleAAPorche.IsChecked == true) aasEncendidos++;
             if (toggleAASala.IsChecked == true) aasEncendidos++;
             if (toggleAAHab1.IsChecked == true) aasEncendidos++;
@@ -642,7 +530,7 @@ namespace WpfApp1
 
         #endregion
 
-        #region Eventos del Mouse
+        #region Mouse
 
         private void Grid_MouseMove(object sender, MouseEventArgs e)
         {
@@ -667,8 +555,6 @@ namespace WpfApp1
             if (room != null)
             {
                 txtHoverRoom.Text = "Zona: Ninguna";
-
-                // Restaurar color original según la zona
                 if (room.Tag.ToString() == "patio")
                     room.Background = new SolidColorBrush(Color.FromRgb(168, 230, 207));
                 else
@@ -690,7 +576,6 @@ namespace WpfApp1
                 Origen = origen
             });
 
-            // Limitar a 100 eventos en la UI
             if (eventos.Count > 100)
             {
                 eventos.RemoveAt(eventos.Count - 1);
@@ -700,7 +585,6 @@ namespace WpfApp1
         #endregion
     }
 
-    // Clase para el log de eventos
     public class EventoLog
     {
         public string Timestamp { get; set; }

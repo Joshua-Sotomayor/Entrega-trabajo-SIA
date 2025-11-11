@@ -14,7 +14,13 @@
         <Border Grid.Row="0" Background="#2C3E50" Padding="15">
             <StackPanel>
                 <TextBlock Text="Configuración MQTT" Foreground="White" FontSize="16" FontWeight="Bold" Margin="0,0,0,10"/>
+
                 <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="200"/>
@@ -25,17 +31,31 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
 
-                    <TextBlock Text="Broker IP:" Grid.Column="0" Foreground="White" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                    <TextBox x:Name="txtBrokerIP" Grid.Column="1" Text="localhost" VerticalAlignment="Center" Height="25"/>
+                    <!-- Primera fila: IP, Puerto, Cliente ID -->
+                    <TextBlock Text="Broker IP:" Grid.Row="0" Grid.Column="0" Foreground="White" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <TextBox x:Name="txtBrokerIP" Grid.Row="0" Grid.Column="1" Text="172.20.10.2" VerticalAlignment="Center" Height="25"/>
 
-                    <TextBlock Text="Puerto:" Grid.Column="2" Foreground="White" VerticalAlignment="Center" Margin="20,0,10,0"/>
-                    <TextBox x:Name="txtPort" Grid.Column="3" Text="1883" VerticalAlignment="Center" Height="25"/>
+                    <TextBlock Text="Puerto:" Grid.Row="0" Grid.Column="2" Foreground="White" VerticalAlignment="Center" Margin="20,0,10,0"/>
+                    <TextBox x:Name="txtPort" Grid.Row="0" Grid.Column="3" Text="1883" VerticalAlignment="Center" Height="25"/>
 
-                    <TextBlock Text="Cliente ID:" Grid.Column="4" Foreground="White" VerticalAlignment="Center" Margin="20,0,10,0"/>
-                    <TextBox x:Name="txtClientID" Grid.Column="5" Text="DomoticoApp" VerticalAlignment="Center" Height="25"/>
+                    <TextBlock Text="Cliente ID:" Grid.Row="0" Grid.Column="4" Foreground="White" VerticalAlignment="Center" Margin="20,0,10,0"/>
+                    <TextBox x:Name="txtClientID" Grid.Row="0" Grid.Column="5" Text="DomoticoApp01" VerticalAlignment="Center" Height="25"/>
 
-                    <Button x:Name="btnConnect" Grid.Column="6" Content="Conectar" Width="100" Height="30" 
-                            Background="#27AE60" Foreground="White" Margin="10,0,0,0" Click="BtnConnect_Click"/>
+                    <Button x:Name="btnConnect" Grid.Row="0" Grid.Column="6" Content="Conectar" Width="100" Height="30" 
+                            Background="#27AE60" Foreground="White" Margin="10,0,0,0" Click="BtnConnect_Click" FontWeight="Bold"/>
+
+                    <!-- Segunda fila: Usuario y Contraseña -->
+                    <TextBlock Text="Usuario:" Grid.Row="1" Grid.Column="0" Foreground="White" VerticalAlignment="Center" Margin="0,10,10,0"/>
+                    <ComboBox x:Name="cbUsuarios" Grid.Row="1" Grid.Column="1" VerticalAlignment="Center" Height="25" Margin="0,10,0,0" SelectedIndex="0">
+                        <ComboBoxItem Content="KevinAlexander"/>
+                        <ComboBoxItem Content="JoshuaSotomayor"/>
+                        <ComboBoxItem Content="AugustoAscencio"/>
+                        <ComboBoxItem Content="Chepe"/>
+                        <ComboBoxItem Content="Isabella"/>
+                    </ComboBox>
+
+                    <TextBlock Text="Contraseña:" Grid.Row="1" Grid.Column="2" Foreground="White" VerticalAlignment="Center" Margin="20,10,10,0"/>
+                    <PasswordBox x:Name="txtPassword" Grid.Row="1" Grid.Column="3" Grid.ColumnSpan="2" VerticalAlignment="Center" Height="25" Margin="0,10,0,0"/>
                 </Grid>
 
                 <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
@@ -74,9 +94,9 @@
                                 <Ellipse Width="50" Height="50" Fill="#F39C12" Stroke="Black" StrokeThickness="2" Margin="5"/>
                                 <TextBlock x:Name="txtTempPorche" Text="--°C" FontSize="12" HorizontalAlignment="Center" Margin="0,5,0,0"/>
                                 <ToggleButton x:Name="toggleLuzPorche" Content="💡" Width="60" Height="30" Margin="5" 
-                                            Click="ToggleLuz_Click" Tag="porche/luz"/>
+                                            Click="ToggleLuz_Click" Tag="Porche/luz"/>
                                 <ToggleButton x:Name="toggleAAPorche" Content="❄️" Width="60" Height="30" Margin="5"
-                                            Click="ToggleAA_Click" Tag="porche/aa"/>
+                                            Click="ToggleAA_Click" Tag="Porche/aa"/>
                             </StackPanel>
                         </Grid>
                     </Border>
@@ -90,9 +110,9 @@
                                 <Ellipse Width="50" Height="50" Fill="#F39C12" Stroke="Black" StrokeThickness="2" Margin="5"/>
                                 <TextBlock x:Name="txtTempSala" Text="--°C" FontSize="12" HorizontalAlignment="Center" Margin="0,5,0,0"/>
                                 <ToggleButton x:Name="toggleLuzSala" Content="💡" Width="60" Height="30" Margin="5"
-                                            Click="ToggleLuz_Click" Tag="sala/luz"/>
+                                            Click="ToggleLuz_Click" Tag="Sala/luz"/>
                                 <ToggleButton x:Name="toggleAASala" Content="❄️" Width="60" Height="30" Margin="5"
-                                            Click="ToggleAA_Click" Tag="sala/aa"/>
+                                            Click="ToggleAA_Click" Tag="Sala/aa"/>
                                 <TextBlock x:Name="txtMovSala" Text="Sensor: OFF" FontSize="10" Foreground="Gray" Margin="0,5,0,0"/>
                             </StackPanel>
                         </Grid>
@@ -107,44 +127,44 @@
                                 <Ellipse Width="50" Height="50" Fill="#F39C12" Stroke="Black" StrokeThickness="2" Margin="5"/>
                                 <TextBlock x:Name="txtTempCocina" Text="--°C" FontSize="12" HorizontalAlignment="Center" Margin="0,5,0,0"/>
                                 <ToggleButton x:Name="toggleLuzCocina" Content="💡" Width="60" Height="30" Margin="5"
-                                            Click="ToggleLuz_Click" Tag="cocina/luz"/>
+                                            Click="ToggleLuz_Click" Tag="Cocina/luz"/>
                             </StackPanel>
                         </Grid>
                     </Border>
 
-                    <!-- Habitación 1 -->
+                    <!-- Cuarto 1 -->
                     <Border Grid.Row="1" Grid.Column="0" BorderBrush="#34495E" BorderThickness="2" Background="#ECF0F1" Margin="5"
-                            MouseEnter="Room_MouseEnter" MouseLeave="Room_MouseLeave" Tag="habitacion1">
+                            MouseEnter="Room_MouseEnter" MouseLeave="Room_MouseLeave" Tag="cuarto1">
                         <Grid>
-                            <TextBlock Text="Habitación 1" FontWeight="Bold" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="5"/>
+                            <TextBlock Text="Cuarto 1" FontWeight="Bold" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="5"/>
                             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                                 <Ellipse Width="50" Height="50" Fill="#F39C12" Stroke="Black" StrokeThickness="2" Margin="5"/>
                                 <TextBlock x:Name="txtTempHab1" Text="--°C" FontSize="12" HorizontalAlignment="Center" Margin="0,5,0,0"/>
                                 <ToggleButton x:Name="toggleLuzHab1" Content="💡" Width="60" Height="30" Margin="5"
-                                            Click="ToggleLuz_Click" Tag="habitacion1/luz"/>
+                                            Click="ToggleLuz_Click" Tag="Cuarto1/luz"/>
                                 <ToggleButton x:Name="toggleAAHab1" Content="❄️" Width="60" Height="30" Margin="5"
-                                            Click="ToggleAA_Click" Tag="habitacion1/aa"/>
+                                            Click="ToggleAA_Click" Tag="Cuarto1/aa"/>
                             </StackPanel>
                         </Grid>
                     </Border>
 
-                    <!-- Habitación 2 -->
+                    <!-- Cuarto 2 -->
                     <Border Grid.Row="1" Grid.Column="1" BorderBrush="#34495E" BorderThickness="2" Background="#ECF0F1" Margin="5"
-                            MouseEnter="Room_MouseEnter" MouseLeave="Room_MouseLeave" Tag="habitacion2">
+                            MouseEnter="Room_MouseEnter" MouseLeave="Room_MouseLeave" Tag="cuarto2">
                         <Grid>
-                            <TextBlock Text="Habitación 2" FontWeight="Bold" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="5"/>
+                            <TextBlock Text="Cuarto 2" FontWeight="Bold" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="5"/>
                             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                                 <Ellipse Width="50" Height="50" Fill="#F39C12" Stroke="Black" StrokeThickness="2" Margin="5"/>
                                 <TextBlock x:Name="txtTempHab2" Text="--°C" FontSize="12" HorizontalAlignment="Center" Margin="0,5,0,0"/>
                                 <ToggleButton x:Name="toggleLuzHab2" Content="💡" Width="60" Height="30" Margin="5"
-                                            Click="ToggleLuz_Click" Tag="habitacion2/luz"/>
+                                            Click="ToggleLuz_Click" Tag="Cuarto2/luz"/>
                                 <ToggleButton x:Name="toggleAAHab2" Content="❄️" Width="60" Height="30" Margin="5"
-                                            Click="ToggleAA_Click" Tag="habitacion2/aa"/>
+                                            Click="ToggleAA_Click" Tag="Cuarto2/aa"/>
                             </StackPanel>
                         </Grid>
                     </Border>
 
-                    <!-- Baño -->
+                    <!-- Baño y Patio -->
                     <Border Grid.Row="1" Grid.Column="2" Grid.RowSpan="1" BorderBrush="#34495E" BorderThickness="2" Background="#ECF0F1" Margin="5"
                             MouseEnter="Room_MouseEnter" MouseLeave="Room_MouseLeave" Tag="bano">
                         <Grid>
@@ -169,7 +189,7 @@
                                     <TextBlock Text="Patio" FontWeight="Bold" FontSize="12" HorizontalAlignment="Center"/>
                                     <Ellipse Width="40" Height="40" Fill="#2ECC71" Stroke="Black" StrokeThickness="2" Margin="5"/>
                                     <ToggleButton x:Name="toggleLuzPatio" Content="💡" Width="50" Height="25" Margin="2"
-                                                Click="ToggleLuz_Click" Tag="patio/luz"/>
+                                                Click="ToggleLuz_Click" Tag="Patio/luz"/>
                                 </StackPanel>
                             </Border>
                         </Grid>
