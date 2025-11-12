@@ -11,25 +11,25 @@
         </Grid.RowDefinitions>
 
         <!-- Panel de Conexión MQTT -->
+        <!-- Busca la sección de Configuración MQTT y REEMPLAZA con esto: -->
+
         <Border Grid.Row="0" Background="#2C3E50" Padding="15">
             <StackPanel>
                 <TextBlock Text="Configuración MQTT" Foreground="White" FontSize="16" FontWeight="Bold" Margin="0,0,0,10"/>
-
                 <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="150"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="80"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="150"/>
+                    </Grid.ColumnDefinitions>
+
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
-
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="200"/>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="100"/>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
 
                     <!-- Primera fila: IP, Puerto, Cliente ID -->
                     <TextBlock Text="Broker IP:" Grid.Row="0" Grid.Column="0" Foreground="White" VerticalAlignment="Center" Margin="0,0,10,0"/>
@@ -39,31 +39,25 @@
                     <TextBox x:Name="txtPort" Grid.Row="0" Grid.Column="3" Text="1883" VerticalAlignment="Center" Height="25"/>
 
                     <TextBlock Text="Cliente ID:" Grid.Row="0" Grid.Column="4" Foreground="White" VerticalAlignment="Center" Margin="20,0,10,0"/>
-                    <TextBox x:Name="txtClientID" Grid.Row="0" Grid.Column="5" Text="DomoticoApp01" VerticalAlignment="Center" Height="25"/>
-
-                    <Button x:Name="btnConnect" Grid.Row="0" Grid.Column="6" Content="Conectar" Width="100" Height="30" 
-                            Background="#27AE60" Foreground="White" Margin="10,0,0,0" Click="BtnConnect_Click" FontWeight="Bold"/>
+                    <TextBox x:Name="txtClientID" Grid.Row="0" Grid.Column="5" Text="DomoticoApp" VerticalAlignment="Center" Height="25"/>
 
                     <!-- Segunda fila: Usuario y Contraseña -->
                     <TextBlock Text="Usuario:" Grid.Row="1" Grid.Column="0" Foreground="White" VerticalAlignment="Center" Margin="0,10,10,0"/>
-                    <ComboBox x:Name="cbUsuarios" Grid.Row="1" Grid.Column="1" VerticalAlignment="Center" Height="25" Margin="0,10,0,0" SelectedIndex="0">
-                        <ComboBoxItem Content="KevinAlexander"/>
-                        <ComboBoxItem Content="joshua"/>
-                        <ComboBoxItem Content="augusto"/>
-                        <ComboBoxItem Content="Chepe"/>
-                        <ComboBoxItem Content="Isabella"/>
-                    </ComboBox>
+                    <TextBox x:Name="txtUsuarioMQTT" Grid.Row="1" Grid.Column="1" Text="joshua" VerticalAlignment="Center" Height="25" Margin="0,10,0,0"/>
 
                     <TextBlock Text="Contraseña:" Grid.Row="1" Grid.Column="2" Foreground="White" VerticalAlignment="Center" Margin="20,10,10,0"/>
-                    <PasswordBox x:Name="txtPassword" Grid.Row="1" Grid.Column="3" Grid.ColumnSpan="2" VerticalAlignment="Center" Height="25" Margin="0,10,0,0"/>
+                    <PasswordBox x:Name="txtPasswordMQTT" Grid.Row="1" Grid.Column="3" Grid.ColumnSpan="3" VerticalAlignment="Center" Height="25" Margin="0,10,0,0"/>
                 </Grid>
 
                 <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
                     <TextBlock Text="Estado: " Foreground="White" FontWeight="Bold"/>
                     <TextBlock x:Name="txtConnectionStatus" Text="Desconectado" Foreground="#E74C3C" FontWeight="Bold"/>
+                    <Button x:Name="btnConnect" Content="Conectar" Width="100" Height="30" 
+                    Background="#27AE60" Foreground="White" Margin="20,0,0,0" Click="BtnConnect_Click"/>
                 </StackPanel>
             </StackPanel>
         </Border>
+
 
         <!-- Panel Principal - Plano de la Casa -->
         <Grid Grid.Row="1" Margin="20" MouseMove="Grid_MouseMove">

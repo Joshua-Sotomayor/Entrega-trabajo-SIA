@@ -211,6 +211,8 @@ namespace WpfApp1
                 string brokerIP = txtBrokerIP.Text.Trim();
                 int port = int.Parse(txtPort.Text);
                 string clientId = txtClientID.Text.Trim();
+                string usuario = txtUsuarioMQTT.Text.Trim();
+                string password = txtPasswordMQTT.Password;
 
                 if (string.IsNullOrEmpty(brokerIP))
                 {
@@ -230,7 +232,18 @@ namespace WpfApp1
 
                 mqttClient = new MqttClient(brokerIP, port, false, null, null, MqttSslProtocols.None);
                 mqttClient.MqttMsgPublishReceived += MqttClient_MqttMsgPublishReceived;
-                mqttClient.Connect(clientId, null, null, false, 10);
+
+                // Conectar CON autenticación (usuario y contraseña)
+                if (!string.IsNullOrEmpty(usuario))
+                {
+                    AgregarEvento("MQTT", $"🔐 Autenticando como: {usuario}", "Sistema");
+                    mqttClient.Connect(clientId, usuario, password, false, 10);
+                }
+                else
+                {
+                    // Conectar SIN autenticación
+                    mqttClient.Connect(clientId, null, null, false, 10);
+                }
 
                 if (mqttClient.IsConnected)
                 {
@@ -245,8 +258,13 @@ namespace WpfApp1
                     AgregarEvento("MQTT", $"✓ Conectado a {brokerIP}:{port}", "Sistema");
                     txtStatusBar.Text = $"✓ Conectado a {brokerIP}:{port}";
 
-                    MessageBox.Show($"✓ Conexión exitosa\n\nBroker: {brokerIP}:{port}\nCliente: {clientId}\n\nNode-RED listo para recibir comandos",
+                    string authMsg = !string.IsNullOrEmpty(usuario) ? $"\nUsuario: {usuario}" : "\nSin autenticación";
+                    MessageBox.Show($"✓ Conexión exitosa\n\nBroker: {brokerIP}:{port}\nCliente: {clientId}{authMsg}",
                         "Conexión Exitosa", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                else
+                {
+                    throw new Exception("No se pudo establecer la conexión");
                 }
             }
             catch (System.Net.Sockets.SocketException ex)
@@ -257,12 +275,20 @@ namespace WpfApp1
                                 "Verifica:\n" +
                                 "• Node-RED está corriendo\n" +
                                 "• La IP es correcta (192.168.1.26)\n" +
+                                "• Usuario y contraseña correctos\n" +
                                 "• Están en la misma red\n\n" +
                                 $"Error: {ex.Message}";
 
                 MessageBox.Show(mensaje, "Error de Conexión", MessageBoxButton.OK, MessageBoxImage.Error);
                 AgregarEvento("MQTT", $"✗ Error: {ex.Message}", "Sistema");
                 txtStatusBar.Text = "✗ Error de conexión";
+            }
+            catch (uPLibrary.Networking.M2Mqtt.Exceptions.MqttConnectionException ex)
+            {
+                MessageBox.Show($"✗ Error de autenticación MQTT\n\nVerifica:\n• Usuario: joshua\n• Contraseña correcta\n\nError: {ex.Message}",
+                    "Error de Autenticación", MessageBoxButton.OK, MessageBoxImage.Error);
+                AgregarEvento("MQTT", $"✗ Error de autenticación: {ex.Message}", "Sistema");
+                txtStatusBar.Text = "✗ Error de autenticación";
             }
             catch (Exception ex)
             {
@@ -272,6 +298,7 @@ namespace WpfApp1
                 txtStatusBar.Text = "✗ Error";
             }
         }
+
 
         private void DisconnectFromMQTT()
         {
