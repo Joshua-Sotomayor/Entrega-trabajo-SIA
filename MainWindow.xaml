@@ -33,7 +33,7 @@
 
                     <!-- Primera fila: IP, Puerto, Cliente ID -->
                     <TextBlock Text="Broker IP:" Grid.Row="0" Grid.Column="0" Foreground="White" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                    <TextBox x:Name="txtBrokerIP" Grid.Row="0" Grid.Column="1" Text="172.20.10.2" VerticalAlignment="Center" Height="25"/>
+                    <TextBox x:Name="txtBrokerIP" Grid.Row="0" Grid.Column="1" Text="192.168.1.26" VerticalAlignment="Center" Height="25"/>
 
                     <TextBlock Text="Puerto:" Grid.Row="0" Grid.Column="2" Foreground="White" VerticalAlignment="Center" Margin="20,0,10,0"/>
                     <TextBox x:Name="txtPort" Grid.Row="0" Grid.Column="3" Text="1883" VerticalAlignment="Center" Height="25"/>
@@ -48,8 +48,8 @@
                     <TextBlock Text="Usuario:" Grid.Row="1" Grid.Column="0" Foreground="White" VerticalAlignment="Center" Margin="0,10,10,0"/>
                     <ComboBox x:Name="cbUsuarios" Grid.Row="1" Grid.Column="1" VerticalAlignment="Center" Height="25" Margin="0,10,0,0" SelectedIndex="0">
                         <ComboBoxItem Content="KevinAlexander"/>
-                        <ComboBoxItem Content="JoshuaSotomayor"/>
-                        <ComboBoxItem Content="AugustoAscencio"/>
+                        <ComboBoxItem Content="joshua"/>
+                        <ComboBoxItem Content="augusto"/>
                         <ComboBoxItem Content="Chepe"/>
                         <ComboBoxItem Content="Isabella"/>
                     </ComboBox>

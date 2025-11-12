@@ -10,7 +10,9 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using uPLibrary.Networking.M2Mqtt;
 using uPLibrary.Networking.M2Mqtt.Messages;
-using MySql.Data.MySqlClient;
+using MongoDB.Driver;
+using MongoDB.Bson;
+using MongoDB.Bson.Serialization.Attributes;
 
 namespace WpfApp1
 {
@@ -24,8 +26,11 @@ namespace WpfApp1
         private Dictionary<string, DispatcherTimer> timersApagado = new Dictionary<string, DispatcherTimer>();
         private Dictionary<string, bool> estadoMovimiento = new Dictionary<string, bool>();
 
-        // Base de datos MySQL
-        private string dbConnectionString = "Server=127.0.0.1;Port=3306;Database=domotica;Uid=root;Pwd=27182;";
+        // MongoDB - Configuración
+        private MongoClient mongoClient;
+        private IMongoDatabase database;
+        private IMongoCollection<EventoMongo> coleccionEventos;
+        private IMongoCollection<MedicionMongo> coleccionMediciones;
 
         // Colección de eventos para el ListBox
         private ObservableCollection<EventoLog> eventos = new ObservableCollection<EventoLog>();
@@ -56,8 +61,8 @@ namespace WpfApp1
             // Configurar ListBox de eventos
             listEventos.ItemsSource = eventos;
 
-            // Inicializar base de datos
-            InitializeDatabase();
+            // Inicializar base de datos MongoDB
+            InitializeMongoDB();
 
             // Configurar temporizadores para cada zona con sensor de movimiento
             string[] zonasConSensor = { "sala", "porche" };
@@ -80,80 +85,82 @@ namespace WpfApp1
             AgregarEvento("Sistema", "Sistema inicializado correctamente", "Sistema");
         }
 
-        #region Base de Datos MySQL
+        #region MongoDB - Base de Datos
 
-        private void InitializeDatabase()
+        private void InitializeMongoDB()
         {
             try
             {
-                using (var connection = new MySqlConnection(dbConnectionString))
-                {
-                    connection.Open();
+                // Conectar a MongoDB local
+                string connectionString = "mongodb://localhost:27017";
+                mongoClient = new MongoClient(connectionString);
 
-                    string createEventosTable = @"
-                        CREATE TABLE IF NOT EXISTS Eventos (
-                            Id INT AUTO_INCREMENT PRIMARY KEY,
-                            Timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
-                            Equipo VARCHAR(100) NOT NULL,
-                            Accion VARCHAR(50) NOT NULL,
-                            Origen VARCHAR(50) NOT NULL,
-                            Zona VARCHAR(50) NOT NULL,
-                            INDEX idx_zona (Zona),
-                            INDEX idx_timestamp (Timestamp)
-                        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;";
+                // Seleccionar/Crear base de datos
+                database = mongoClient.GetDatabase("domotica");
 
-                    string createMedicionesTable = @"
-                        CREATE TABLE IF NOT EXISTS Mediciones (
-                            Id INT AUTO_INCREMENT PRIMARY KEY,
-                            Timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
-                            Zona VARCHAR(50) NOT NULL,
-                            TipoSensor VARCHAR(50) NOT NULL,
-                            Valor DECIMAL(10,2) NOT NULL,
-                            INDEX idx_zona (Zona),
-                            INDEX idx_timestamp (Timestamp)
-                        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;";
+                // Obtener/Crear colecciones
+                coleccionEventos = database.GetCollection<EventoMongo>("eventos");
+                coleccionMediciones = database.GetCollection<MedicionMongo>("mediciones");
 
-                    using (var cmd = new MySqlCommand(createEventosTable, connection))
-                    {
-                        cmd.ExecuteNonQuery();
-                    }
+                // Crear índices para mejorar rendimiento
+                CrearIndices();
 
-                    using (var cmd = new MySqlCommand(createMedicionesTable, connection))
-                    {
-                        cmd.ExecuteNonQuery();
-                    }
-                }
+                AgregarEvento("MongoDB", "✓ Conectado a MongoDB local", "Sistema");
 
-                AgregarEvento("Database", "Base de datos MySQL inicializada", "Sistema");
+                // Verificar conexión
+                var databases = mongoClient.ListDatabaseNames().ToList();
+                AgregarEvento("MongoDB", $"Bases de datos: {databases.Count}", "Sistema");
             }
-            catch (MySqlException ex)
+            catch (MongoException ex)
             {
-                AgregarEvento("Database", $"Error MySQL: {ex.Message}", "Sistema");
+                MessageBox.Show($"Error al conectar con MongoDB:\n\n{ex.Message}\n\nAsegúrate de que MongoDB esté corriendo.\n\nEjecuta en CMD:\nnet start MongoDB",
+                    "Error MongoDB", MessageBoxButton.OK, MessageBoxImage.Error);
+                AgregarEvento("MongoDB", $"✗ Error: {ex.Message}", "Sistema");
             }
             catch (Exception ex)
             {
-                AgregarEvento("Database", $"Error: {ex.Message}", "Sistema");
+                AgregarEvento("MongoDB", $"✗ Error: {ex.Message}", "Sistema");
             }
         }
 
-        private void GuardarEvento(string equipo, string accion, string origen, string zona)
+        private void CrearIndices()
         {
             try
             {
-                using (var connection = new MySqlConnection(dbConnectionString))
-                {
-                    connection.Open();
-                    string query = "INSERT INTO Eventos (Equipo, Accion, Origen, Zona) VALUES (@equipo, @accion, @origen, @zona)";
+                // Índice para eventos por zona y timestamp
+                var indexKeysEventos = Builders<EventoMongo>.IndexKeys
+                    .Ascending(e => e.Zona)
+                    .Descending(e => e.Timestamp);
+                coleccionEventos.Indexes.CreateOne(new CreateIndexModel<EventoMongo>(indexKeysEventos));
 
-                    using (var cmd = new MySqlCommand(query, connection))
-                    {
-                        cmd.Parameters.AddWithValue("@equipo", equipo);
-                        cmd.Parameters.AddWithValue("@accion", accion);
-                        cmd.Parameters.AddWithValue("@origen", origen);
-                        cmd.Parameters.AddWithValue("@zona", zona);
-                        cmd.ExecuteNonQuery();
-                    }
-                }
+                // Índice para mediciones por zona y timestamp
+                var indexKeysMediciones = Builders<MedicionMongo>.IndexKeys
+                    .Ascending(m => m.Zona)
+                    .Descending(m => m.Timestamp);
+                coleccionMediciones.Indexes.CreateOne(new CreateIndexModel<MedicionMongo>(indexKeysMediciones));
+
+                AgregarEvento("MongoDB", "✓ Índices creados", "Sistema");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error al crear índices: {ex.Message}");
+            }
+        }
+
+        private async void GuardarEvento(string equipo, string accion, string origen, string zona)
+        {
+            try
+            {
+                var evento = new EventoMongo
+                {
+                    Timestamp = DateTime.Now,
+                    Equipo = equipo,
+                    Accion = accion,
+                    Origen = origen,
+                    Zona = zona
+                };
+
+                await coleccionEventos.InsertOneAsync(evento);
             }
             catch (Exception ex)
             {
@@ -161,23 +168,19 @@ namespace WpfApp1
             }
         }
 
-        private void GuardarMedicion(string zona, string tipoSensor, double valor)
+        private async void GuardarMedicion(string zona, string tipoSensor, double valor)
         {
             try
             {
-                using (var connection = new MySqlConnection(dbConnectionString))
+                var medicion = new MedicionMongo
                 {
-                    connection.Open();
-                    string query = "INSERT INTO Mediciones (Zona, TipoSensor, Valor) VALUES (@zona, @tipo, @valor)";
+                    Timestamp = DateTime.Now,
+                    Zona = zona,
+                    TipoSensor = tipoSensor,
+                    Valor = valor
+                };
 
-                    using (var cmd = new MySqlCommand(query, connection))
-                    {
-                        cmd.Parameters.AddWithValue("@zona", zona);
-                        cmd.Parameters.AddWithValue("@tipo", tipoSensor);
-                        cmd.Parameters.AddWithValue("@valor", valor);
-                        cmd.ExecuteNonQuery();
-                    }
-                }
+                await coleccionMediciones.InsertOneAsync(medicion);
             }
             catch (Exception ex)
             {
@@ -187,7 +190,7 @@ namespace WpfApp1
 
         #endregion
 
-        #region Conexión MQTT - CORREGIDO
+        #region Conexión MQTT - CONFIGURADO CON TU IP
 
         private void BtnConnect_Click(object sender, RoutedEventArgs e)
         {
@@ -209,11 +212,10 @@ namespace WpfApp1
                 int port = int.Parse(txtPort.Text);
                 string clientId = txtClientID.Text.Trim();
 
-                // Validaciones
                 if (string.IsNullOrEmpty(brokerIP))
                 {
-                    MessageBox.Show("Ingresa una IP de broker válida\n\nEjemplos:\n• localhost (si está en esta PC)\n• 172.20.10.2 (IP en red local)\n• test.mosquitto.org (broker público)",
-                        "Error de Validación", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    MessageBox.Show("Ingresa la IP del broker MQTT\n\nTu IP: 192.168.1.26\nPuerto: 1883",
+                        "Error", MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
 
@@ -223,70 +225,51 @@ namespace WpfApp1
                     txtClientID.Text = clientId;
                 }
 
-                AgregarEvento("MQTT", $"Conectando a {brokerIP}:{port}...", "Sistema");
+                AgregarEvento("MQTT", $"🔄 Conectando a {brokerIP}:{port}...", "Sistema");
                 txtStatusBar.Text = $"Conectando a {brokerIP}:{port}...";
 
-                // Crear cliente MQTT
                 mqttClient = new MqttClient(brokerIP, port, false, null, null, MqttSslProtocols.None);
-
-                // Suscribirse al evento de mensajes recibidos
                 mqttClient.MqttMsgPublishReceived += MqttClient_MqttMsgPublishReceived;
-
-                // Conectar con timeout de 10 segundos
                 mqttClient.Connect(clientId, null, null, false, 10);
 
                 if (mqttClient.IsConnected)
                 {
                     isConnected = true;
-                    txtConnectionStatus.Text = "Conectado";
+                    txtConnectionStatus.Text = "✓ Conectado";
                     txtConnectionStatus.Foreground = new SolidColorBrush(Colors.Green);
                     btnConnect.Content = "Desconectar";
                     btnConnect.Background = new SolidColorBrush(Color.FromRgb(231, 76, 60));
 
-                    // Suscribirse a todos los tópicos
                     SubscribeToTopics();
 
-                    AgregarEvento("MQTT", $"✓ Conectado exitosamente a {brokerIP}:{port}", "Sistema");
-                    txtStatusBar.Text = $"Conectado a {brokerIP}:{port}";
+                    AgregarEvento("MQTT", $"✓ Conectado a {brokerIP}:{port}", "Sistema");
+                    txtStatusBar.Text = $"✓ Conectado a {brokerIP}:{port}";
 
-                    MessageBox.Show($"Conexión exitosa al broker MQTT\n\nBroker: {brokerIP}:{port}\nCliente ID: {clientId}",
+                    MessageBox.Show($"✓ Conexión exitosa\n\nBroker: {brokerIP}:{port}\nCliente: {clientId}\n\nNode-RED listo para recibir comandos",
                         "Conexión Exitosa", MessageBoxButton.OK, MessageBoxImage.Information);
-                }
-                else
-                {
-                    throw new Exception("No se pudo establecer la conexión");
                 }
             }
             catch (System.Net.Sockets.SocketException ex)
             {
-                string mensaje = $"No se puede conectar al broker MQTT\n\n" +
-                                $"Broker: {txtBrokerIP.Text}:{txtPort.Text}\n\n" +
-                                "Posibles causas:\n" +
-                                "✗ El broker MQTT no está corriendo\n" +
-                                "✗ La IP del broker es incorrecta\n" +
-                                "✗ Firewall bloqueando el puerto 1883\n" +
-                                "✗ No están en la misma red\n\n" +
-                                "Soluciones:\n" +
-                                "• Si el broker está en ESTA PC: usa 'localhost'\n" +
-                                "• Verifica que Mosquitto esté corriendo\n" +
-                                "• Prueba con broker público: test.mosquitto.org\n\n" +
-                                $"Error técnico: {ex.Message}";
+                string mensaje = $"✗ No se puede conectar al broker MQTT\n\n" +
+                                $"IP: {txtBrokerIP.Text}\n" +
+                                $"Puerto: {txtPort.Text}\n\n" +
+                                "Verifica:\n" +
+                                "• Node-RED está corriendo\n" +
+                                "• La IP es correcta (192.168.1.26)\n" +
+                                "• Están en la misma red\n\n" +
+                                $"Error: {ex.Message}";
 
-                MessageBox.Show(mensaje, "Error de Conexión al Broker", MessageBoxButton.OK, MessageBoxImage.Error);
-                AgregarEvento("MQTT", $"✗ Error de socket: {ex.Message}", "Sistema");
-                txtStatusBar.Text = "Error de conexión";
-            }
-            catch (FormatException)
-            {
-                MessageBox.Show("El puerto debe ser un número válido (usualmente 1883)",
-                    "Error de Puerto", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(mensaje, "Error de Conexión", MessageBoxButton.OK, MessageBoxImage.Error);
+                AgregarEvento("MQTT", $"✗ Error: {ex.Message}", "Sistema");
+                txtStatusBar.Text = "✗ Error de conexión";
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Error inesperado al conectar:\n\n{ex.Message}\n\nTipo: {ex.GetType().Name}",
-                    "Error de Conexión", MessageBoxButton.OK, MessageBoxImage.Error);
-                AgregarEvento("MQTT", $"✗ Error: {ex.Message}", "Sistema");
-                txtStatusBar.Text = "Error de conexión";
+                MessageBox.Show($"Error al conectar:\n\n{ex.Message}",
+                    "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                AgregarEvento("MQTT", $"✗ {ex.Message}", "Sistema");
+                txtStatusBar.Text = "✗ Error";
             }
         }
 
@@ -305,7 +288,7 @@ namespace WpfApp1
                 btnConnect.Content = "Conectar";
                 btnConnect.Background = new SolidColorBrush(Color.FromRgb(39, 174, 96));
                 AgregarEvento("MQTT", "Desconectado del broker", "Sistema");
-                txtStatusBar.Text = "Desconectado del broker MQTT";
+                txtStatusBar.Text = "Desconectado";
             }
             catch (Exception ex)
             {
@@ -317,7 +300,7 @@ namespace WpfApp1
         {
             try
             {
-                // Tópicos exactos según tu sistema
+                // Tópicos exactos de tu sistema con Node-RED
                 string[] topics = {
                     "Domotica/Cuarto2",
                     "Domotica/Cuarto1",
@@ -331,18 +314,17 @@ namespace WpfApp1
                     "Domotica/Porche/Temperatura",
                     "Domotica/Sala/Temperatura",
                     "Domotica/Patio/Temperatura",
-                    "Domotica/#"  // Suscripción wildcard a todos los subtópicos
+                    "Domotica/#"
                 };
 
                 byte[] qosLevels = topics.Select(t => MqttMsgBase.QOS_LEVEL_AT_LEAST_ONCE).ToArray();
-
                 mqttClient.Subscribe(topics, qosLevels);
 
                 AgregarEvento("MQTT", $"✓ Suscrito a {topics.Length} tópicos", "Sistema");
 
                 foreach (var topic in topics.Take(6))
                 {
-                    AgregarEvento("MQTT", $"  → {topic}", "Suscripción");
+                    AgregarEvento("MQTT", $"  📡 {topic}", "Suscripción");
                 }
             }
             catch (Exception ex)
@@ -368,7 +350,6 @@ namespace WpfApp1
 
             string zona = "";
 
-            // Mapear tópico a zona
             if (topic.Contains("Cuarto1"))
                 zona = "habitacion1";
             else if (topic.Contains("Cuarto2"))
@@ -382,7 +363,6 @@ namespace WpfApp1
             else if (topic.Contains("Patio"))
                 zona = "patio";
 
-            // Procesar temperatura
             if (topic.Contains("/Temperatura"))
             {
                 if (double.TryParse(message, out double temp))
@@ -391,7 +371,6 @@ namespace WpfApp1
                     GuardarMedicion(zona, "temperatura", temp);
                 }
             }
-            // Procesar estado de luz (valores 1/0 o ON/OFF)
             else
             {
                 bool estado = message == "1" || message.ToUpper() == "ON";
@@ -407,7 +386,7 @@ namespace WpfApp1
         {
             if (!isConnected)
             {
-                MessageBox.Show("Debe conectarse al broker MQTT primero\n\nConfigura el broker y presiona 'Conectar'",
+                MessageBox.Show("Conecta primero al broker MQTT\n\nIP: 192.168.1.26\nPuerto: 1883",
                     "No Conectado", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
@@ -426,7 +405,7 @@ namespace WpfApp1
                 PublishCommand(topic, mensaje);
 
                 string accion = estado ? "Encendido" : "Apagado";
-                AgregarEvento($"💡 Luz {zona}", accion, "Usuario Manual");
+                AgregarEvento($"💡 Luz {zona}", accion, "Usuario");
                 GuardarEvento($"Luz_{zona}", accion, "Usuario", zona);
 
                 ActualizarEstadisticas();
@@ -437,7 +416,7 @@ namespace WpfApp1
         {
             if (!isConnected)
             {
-                MessageBox.Show("Debe conectarse al broker MQTT primero",
+                MessageBox.Show("Conecta primero al broker MQTT",
                     "No Conectado", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
@@ -456,7 +435,7 @@ namespace WpfApp1
                 PublishCommand(topic, mensaje);
 
                 string accion = estado ? "Encendido" : "Apagado";
-                AgregarEvento($"❄️ AA {zona}", accion, "Usuario Manual");
+                AgregarEvento($"❄️ AA {zona}", accion, "Usuario");
                 GuardarEvento($"AA_{zona}", accion, "Usuario", zona);
 
                 ActualizarEstadisticas();
@@ -472,12 +451,12 @@ namespace WpfApp1
                     mqttClient.Publish(topic, System.Text.Encoding.UTF8.GetBytes(message),
                                       MqttMsgBase.QOS_LEVEL_AT_LEAST_ONCE, false);
 
-                    AgregarEvento("MQTT", $"📤 Publicado '{message}' → '{topic}'", "Enviado");
+                    AgregarEvento("MQTT", $"📤 '{message}' → '{topic}'", "Enviado");
                 }
             }
             catch (Exception ex)
             {
-                AgregarEvento("MQTT", $"Error al publicar: {ex.Message}", "Error");
+                AgregarEvento("MQTT", $"Error: {ex.Message}", "Error");
             }
         }
 
@@ -500,7 +479,7 @@ namespace WpfApp1
                     PublishCommand(zonaToTopic[zona], "1");
                 }
 
-                AgregarEvento($"👤 Sensor {zona}", "Movimiento detectado - Luz encendida", "Automatización");
+                AgregarEvento($"👤 Sensor {zona}", "Movimiento → Luz ON", "Auto");
                 GuardarEvento($"Luz_{zona}", "Encendido", "Automatico_Sensor", zona);
 
                 ActualizarUIMovimiento(zona, true);
@@ -509,7 +488,7 @@ namespace WpfApp1
             else
             {
                 timersApagado[zona].Start();
-                AgregarEvento($"👤 Sensor {zona}", "Sin movimiento - Timer 5 min", "Automatización");
+                AgregarEvento($"👤 Sensor {zona}", "Sin movimiento → Timer 5min", "Auto");
 
                 ActualizarUIMovimiento(zona, false);
                 GuardarMedicion(zona, "movimiento", 0);
@@ -528,8 +507,8 @@ namespace WpfApp1
                     PublishCommand(zonaToTopic[zona], "0");
                 }
 
-                AgregarEvento($"⏱️ Timer {zona}", "Apagado por inactividad (5 min)", "Automatización");
-                GuardarEvento($"Luz_{zona}", "Apagado", "Automatico_Temporizador", zona);
+                AgregarEvento($"⏱️ Timer {zona}", "Apagado (5 min)", "Auto");
+                GuardarEvento($"Luz_{zona}", "Apagado", "Automatico_Timer", zona);
 
                 timer.Stop();
             }
@@ -537,7 +516,7 @@ namespace WpfApp1
 
         private void ActualizarUIMovimiento(string zona, bool presencia)
         {
-            string texto = presencia ? "👤 Sensor: ON" : "Sensor: OFF";
+            string texto = presencia ? "👤 ON" : "OFF";
             SolidColorBrush color = presencia ? new SolidColorBrush(Colors.Green) : new SolidColorBrush(Colors.Gray);
 
             switch (zona)
@@ -670,7 +649,7 @@ namespace WpfApp1
             if (room != null && txtHoverRoom != null)
             {
                 string zona = room.Tag.ToString();
-                txtHoverRoom.Text = $"🏠 Zona: {zona.ToUpper()}";
+                txtHoverRoom.Text = $"🏠 {zona.ToUpper()}";
                 room.Background = new SolidColorBrush(Color.FromRgb(189, 195, 199));
             }
         }
@@ -680,7 +659,7 @@ namespace WpfApp1
             Border room = sender as Border;
             if (room != null && txtHoverRoom != null)
             {
-                txtHoverRoom.Text = "🏠 Zona: Ninguna";
+                txtHoverRoom.Text = "🏠 Ninguna";
 
                 if (room.Tag.ToString() == "patio")
                     room.Background = new SolidColorBrush(Color.FromRgb(168, 230, 207));
@@ -712,6 +691,7 @@ namespace WpfApp1
         #endregion
     }
 
+    // Clase para el log de eventos (UI)
     public class EventoLog
     {
         public string Timestamp { get; set; }
@@ -719,5 +699,48 @@ namespace WpfApp1
         public string Mensaje { get; set; }
         public string Origen { get; set; }
     }
-}
 
+    // Clases para MongoDB
+    public class EventoMongo
+    {
+        [BsonId]
+        [BsonRepresentation(BsonType.ObjectId)]
+        public string Id { get; set; }
+
+        [BsonElement("timestamp")]
+        [BsonDateTimeOptions(Kind = DateTimeKind.Local)]
+        public DateTime Timestamp { get; set; }
+
+        [BsonElement("equipo")]
+        public string Equipo { get; set; }
+
+        [BsonElement("accion")]
+        public string Accion { get; set; }
+
+        [BsonElement("origen")]
+        public string Origen { get; set; }
+
+        [BsonElement("zona")]
+        public string Zona { get; set; }
+    }
+
+    public class MedicionMongo
+    {
+        [BsonId]
+        [BsonRepresentation(BsonType.ObjectId)]
+        public string Id { get; set; }
+
+        [BsonElement("timestamp")]
+        [BsonDateTimeOptions(Kind = DateTimeKind.Local)]
+        public DateTime Timestamp { get; set; }
+
+        [BsonElement("zona")]
+        public string Zona { get; set; }
+
+        [BsonElement("tipoSensor")]
+        public string TipoSensor { get; set; }
+
+        [BsonElement("valor")]
+        public double Valor { get; set; }
+    }
+}
