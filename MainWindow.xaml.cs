@@ -38,6 +38,13 @@ namespace WpfApp1
         // TÓPICOS MQTT EXACTOS
         private const string BASE_TOPIC = "Domotica";
 
+        // AGREGAR ESTAS NUEVAS VARIABLES:
+        private Dictionary<string, DispatcherTimer> timersApagadoMouse = new Dictionary<string, DispatcherTimer>();
+        private Dictionary<string, bool> mouseEnZona = new Dictionary<string, bool>();
+        private bool deteccionMouseActiva = true;
+        private int tiempoApagadoMouse = 10; // segundos configurables
+
+
         // Mapeo de zonas a tópicos exactos
         private Dictionary<string, string> zonaToTopic = new Dictionary<string, string>
         {

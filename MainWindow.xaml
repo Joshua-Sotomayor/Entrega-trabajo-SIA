@@ -130,7 +130,7 @@
                             <TextBlock Text="Cuarto 1" FontWeight="Bold" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="5"/>
                             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                                 <Ellipse Width="50" Height="50" Fill="#F39C12" Stroke="Black" StrokeThickness="2" Margin="5"/>
-                                <TextBlock x:Name="txtTempHab1" Text="--°C" FontSize="12" HorizontalAlignment="Center" Margin="0,5,0,0"/>
+                                <TextBlock x:Name="txtTempHab1" Text="34°C" FontSize="12" HorizontalAlignment="Center" Margin="0,5,0,0"/>
                                 <ToggleButton x:Name="toggleLuzHab1" Content="💡" Width="60" Height="30" Margin="5"
                                             Click="ToggleLuz_Click" Tag="habitacion1/luz"/>
                                 <ToggleButton x:Name="toggleAAHab1" Content="❄️" Width="60" Height="30" Margin="5"
